@@ -10,6 +10,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq android-tools-adb python3-pip
           pip3 install --break-system-packages frida-tools
+      - name: KVM check
+        run: |
+          ls -la /dev/kvm || echo "NO KVM"
+          egrep -c '(vmx|svm)' /proc/cpuinfo || true
       - name: SDK
         run: |
           export ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
@@ -18,16 +22,16 @@ jobs:
           sudo unzip -q -o /tmp/cmd.zip -d $ANDROID_HOME/cmdline-tools
           sudo mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64" || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "emulator" "system-images;android-28;google_apis;x86_64" || true
       - name: Run
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 28
           arch: x86_64
           target: google_apis
           force-avd-creation: true
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics
+          emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect
           script: |
             adb root || true
             sleep 2
