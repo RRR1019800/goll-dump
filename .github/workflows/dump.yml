@@ -1,0 +1,53 @@
+name: dump
+on: [workflow_dispatch]
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq android-tools-adb python3-pip
+          pip3 install --break-system-packages frida-tools
+      - name: SDK
+        run: |
+          export ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
+          sudo mkdir -p $ANDROID_HOME/cmdline-tools
+          curl -sL -o /tmp/cmd.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          sudo unzip -q -o /tmp/cmd.zip -d $ANDROID_HOME/cmdline-tools
+          sudo mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64" || true
+      - name: Run
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics
+          script: |
+            adb root || true
+            sleep 2
+            FRIDA_VER=$(frida --version || echo "16.5.9")
+            wget -q "https://github.com/frida/frida/releases/download/${FRIDA_VER}/frida-server-${FRIDA_VER}-android-x86_64.xz" -O /tmp/fs.xz
+            unxz -f /tmp/fs.xz
+            adb push /tmp/frida-server /data/local/tmp/frida-server
+            adb shell "chmod 755 /data/local/tmp/frida-server"
+            adb shell "nohup /data/local/tmp/frida-server >/dev/null 2>&1 &"
+            sleep 3
+            adb install -r apk/Goll.apk || true
+            PKG=$(adb shell pm list packages | grep -iE 'nexo|goll|stub' | head -1 | sed 's/package://' | tr -d '\r')
+            echo "pkg=$PKG"
+            mkdir -p out
+            adb logcat -d > out/logcat.txt || true
+            adb shell "ls /data/local/tmp/dump_*.dex 2>/dev/null" | tr -d '\r' | while read f; do adb pull "$f" out/ || true; done
+            ls -la out/
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dex-dump
+          path: out/
