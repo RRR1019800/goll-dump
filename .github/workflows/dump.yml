@@ -8,21 +8,18 @@ jobs:
       - name: Setup
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq android-tools-adb python3-pip
+          sudo apt-get install -y -qq python3-pip
           pip3 install --break-system-packages frida-tools
-      - name: KVM check
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la /usr/local/lib/android/sdk/
+      - name: SDK install system image
         run: |
-          ls -la /dev/kvm || echo "NO KVM"
-          egrep -c '(vmx|svm)' /proc/cpuinfo || true
-      - name: SDK
-        run: |
-          export ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
-          sudo mkdir -p $ANDROID_HOME/cmdline-tools
-          curl -sL -o /tmp/cmd.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          sudo unzip -q -o /tmp/cmd.zip -d $ANDROID_HOME/cmdline-tools
-          sudo mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "emulator" "system-images;android-28;google_apis;x86_64" || true
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "SDK=$SDK"
+          yes | $SDK/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $SDK/cmdline-tools/latest/bin/sdkmanager "system-images;android-28;google_apis;x86_64" || true
+          ls -la $SDK/system-images/android-28/google_apis/x86_64/ 2>/dev/null || ls -la $SDK/system-images/ 2>/dev/null
       - name: Run
         uses: reactivecircus/android-emulator-runner@v2
         with:
